@@ -6,8 +6,9 @@
  *   2. npx vite preview --host 127.0.0.1 --port 4173 --strictPort
  *   3. node scripts/capture.mjs
  *
- * Writes docs/phase2b-overview.png, phase2b-explode-mid.png,
- * phase2b-explode-full.png, phase2-mobile.png and phase2-resume.png, and prints
+ * Writes docs/phase2b-overview.png, phase2b-tilt.png, phase2b-activation.png,
+ * phase2b-explode-mid.png, phase2b-explode-full.png, phase2-mobile.png and
+ * phase2-resume.png, and prints
  * browser console/exception output so shader or runtime problems are visible in
  * CI logs. The explode shots freeze the hover slot at 0.5 / 1.0 so the wave is
  * reproducible in headless captures.
@@ -182,6 +183,44 @@ try {
   await sleep(3400);
   console.log('[state] overview', await evaluate(cdp, diagnostics));
   await capture(cdp, 'phase2b-overview.png');
+
+  // Tilt evidence: frame the tall power stage and the MCU together so the
+  // raised bodies, side faces and rigid bob are obvious; restore the default
+  // intro view afterwards for the hover shots.
+  const savedView = await evaluate(
+    cdp,
+    `(function(){const s=window.__pcbCloud.cameraState;return {x:s.targetFocus.x,y:s.targetFocus.y,zoom:s.targetZoom};})()`,
+  );
+  await evaluate(cdp, 'window.__pcbCloud.interaction.debugFocus(-26, 2, 2.3)');
+  await sleep(1400);
+  await capture(cdp, 'phase2b-tilt.png');
+  await evaluate(
+    cdp,
+    `window.__pcbCloud.interaction.debugFocus(${savedView.x}, ${savedView.y}, ${savedView.zoom})`,
+  );
+  await sleep(1300);
+
+  // Activation evidence: frame the large power stage and freeze three levels
+  // (power 0.95, cap bank 0.80, MCU source breathing 0.16). The live CPU pulse
+  // timing is exercised by the normal run and by the smoothness sampler.
+  await evaluate(cdp, 'window.__pcbCloud.interaction.debugFocus(-26, 2, 2.3)');
+  await sleep(1300);
+  await evaluate(
+    cdp,
+    'window.__pcbCloud.interaction.debugSetActivation([0.16,0.95,0.8,0.0,0.4,0.55,0.0,0.0,0.0,0.0])',
+  );
+  await sleep(200);
+  console.log(
+    '[state] activation',
+    await evaluate(cdp, 'Array.from(window.__pcbCloud.uniforms.uActivation.value)'),
+  );
+  await capture(cdp, 'phase2b-activation.png');
+  await evaluate(cdp, 'window.__pcbCloud.interaction.debugReleaseActivation()');
+  await evaluate(
+    cdp,
+    `window.__pcbCloud.interaction.debugFocus(${savedView.x}, ${savedView.y}, ${savedView.zoom})`,
+  );
+  await sleep(1300);
 
   await cdp.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',

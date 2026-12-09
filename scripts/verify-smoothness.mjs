@@ -275,6 +275,8 @@ async function main() {
           u.uHoverB.value,
           u.uMouse.value.x,
           u.uMouse.value.y,
+          window.__pcbCloud.interaction.debugFloatAt(12, 26),
+          window.__pcbCloud.interaction.debugComponentFloat(0),
         ]);
         requestAnimationFrame(tick);
       });
@@ -322,6 +324,8 @@ async function main() {
     const explodeA = analyze('uExplodeA', 1, samples, markTimes);
     const explodeB = analyze('uExplodeB', 2, samples, markTimes);
     const converge = analyze('uMouseStrength', 3, samples, markTimes);
+    const floatBoard = analyze('floatBoard z', 8, samples, markTimes);
+    const floatMcu = analyze('floatMcu z', 9, samples, markTimes);
 
     const dtList = [];
     for (let i = 1; i < samples.length; i += 1) {
@@ -348,13 +352,13 @@ async function main() {
     lines.push('');
     lines.push('| Signal | max per-frame Δ | max 60fps Δ | max velocity | max Δvelocity/frame | max 2nd difference | boundary max Δv | interior max Δv | max/p99 |');
     lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
-    for (const r of [explodeA, explodeB, converge]) {
+    for (const r of [explodeA, explodeB, converge, floatBoard, floatMcu]) {
       lines.push(
         `| ${r.name} | ${fmt(r.maxDelta)} | ${fmt(r.maxDelta60)} | ${fmt(r.maxVelocity)} | ${fmt(
           r.maxVelocityChange,
         )} | ${fmt(r.maxSecond)} | ${fmt(r.boundaryMaxVelocityChange)} | ${fmt(
           r.interiorMaxVelocityChange,
-        )} | ${fmt(r.maxOverP99)} |`,
+        )} | ${r.name.startsWith('float') ? '—' : fmt(r.maxOverP99)} |`,
       );
     }
     lines.push('');
@@ -371,6 +375,7 @@ async function main() {
     lines.push('');
     lines.push('Boundary window = ±120 ms around each pointer transition; a velocity discontinuity would make the boundary max far larger than the interior max.');
     lines.push('');
+    lines.push('Float sample points: board (12, 26) and the MCU centroid [0, 2]; the CPU mirror of the shader wave is sampled every frame.');
     lines.push('Final slot state: ' + JSON.stringify(state));
     lines.push('');
     lines.push('Samples (t_ms, explodeA, explodeB, mouseStrength, hoverA, hoverB):');
@@ -391,7 +396,7 @@ async function main() {
     await writeFile(path.join(DOCS, 'phase2b-smoothness.txt'), text);
     console.log(text.split('\n').slice(0, 38).join('\n'));
 
-    const finite = samples.every((s) => s.slice(1, 4).every((v) => Number.isFinite(v)));
+    const finite = samples.every((s) => [1, 2, 3, 8, 9].every((i) => Number.isFinite(s[i])));
     const smooth =
       finite &&
       explodeA.maxVelocityChange < 14 &&
@@ -402,7 +407,13 @@ async function main() {
       converge.maxDelta60 < 0.25 &&
       explodeA.maxOverP99 < 4 &&
       explodeB.maxOverP99 < 4 &&
-      converge.maxOverP99 < 4;
+      converge.maxOverP99 < 4 &&
+      floatBoard.maxDelta < 0.05 &&
+      floatMcu.maxDelta < 0.05 &&
+      floatBoard.maxVelocityChange < 0.2 &&
+      floatMcu.maxVelocityChange < 0.2 &&
+      floatBoard.maxSecond < 0.03 &&
+      floatMcu.maxSecond < 0.03;
     const verdict = `\n\nResult: ${smooth ? 'PASS' : 'FAIL'}\n`;
     await writeFile(path.join(DOCS, 'phase2b-smoothness.txt'), text + verdict);
     console.log(`\nSMOOTHNESS ${smooth ? 'PASS' : 'FAIL'}`);

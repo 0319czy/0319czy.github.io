@@ -34,6 +34,10 @@ const ARC_HEIGHT = 0.8;
 const vertexShader = /* glsl */ `
 uniform float uProgress;
 uniform float uPixelRatio;
+uniform float uTime;
+uniform float uMotion;
+uniform vec2 uFloatCentre;
+uniform float uComponentIndex;
 
 attribute vec3 aStart;
 attribute vec3 aTarget;
@@ -42,6 +46,15 @@ attribute float aDelay;
 
 varying float vAlpha;
 varying float vShade;
+
+// Same coherent float as points.vert.glsl / src/float.js: the title starts on
+// the floating component and the whole text rides the same offset.
+float boardFloat(vec2 p) {
+  float t = uTime * uMotion;
+  float w1 = sin(dot(p, vec2(0.105, 0.042)) - t * 0.90);
+  float w2 = sin(dot(p, vec2(-0.061, 0.118)) - t * 0.72 + 1.7);
+  return 0.18 * w1 + 0.13 * w2;
+}
 
 void main() {
   // Same stagger idea as the exploded parts, but a shorter window: the text is
@@ -52,6 +65,8 @@ void main() {
   vec3 morphed = mix(aStart, aTarget, p);
   // One uniform arc for every point: no random pair-to-pair height.
   morphed.z += sin(p * 3.14159265) * ${ARC_HEIGHT.toFixed(2)};
+  float bob = 0.8 * sin(uTime * uMotion * 0.55 + uComponentIndex * 1.9);
+  morphed.z += boardFloat(uFloatCentre) + bob;
 
   vec4 mvPosition = modelViewMatrix * vec4(morphed, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -198,6 +213,10 @@ export function createTitleLayer(scene, pixelRatio, pointData) {
       uniforms: {
         uProgress: { value: 0 },
         uPixelRatio: { value: pixelRatio },
+        uTime: { value: 0 },
+        uMotion: { value: 1 },
+        uFloatCentre: { value: new THREE.Vector2() },
+        uComponentIndex: { value: 0 },
         uColor: { value: new THREE.Color(palette.pin) },
       },
       vertexShader,
@@ -379,6 +398,8 @@ export function createTitleLayer(scene, pixelRatio, pointData) {
         slot.geometry.setDrawRange(0, 0);
         return;
       }
+      slot.material.uniforms.uComponentIndex.value = index;
+      slot.material.uniforms.uFloatCentre.value.set(component.position[0], component.position[1]);
       const entry = cache.get(index) || build(index, component, title);
       if (entry) upload(slot, entry);
       else slot.points.visible = false;
@@ -389,6 +410,12 @@ export function createTitleLayer(scene, pixelRatio, pointData) {
     setPixelRatio(next) {
       for (let i = 0; i < slots.length; i += 1) {
         slots[i].material.uniforms.uPixelRatio.value = next;
+      }
+    },
+    setTime(time, motion) {
+      for (let i = 0; i < slots.length; i += 1) {
+        slots[i].material.uniforms.uTime.value = time;
+        slots[i].material.uniforms.uMotion.value = motion;
       }
     },
     hideSlot(slotIndex) {

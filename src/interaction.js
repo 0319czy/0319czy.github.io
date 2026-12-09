@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { board } from './data/board.js';
+import { board, componentIndex } from './data/board.js';
 import { getContent } from './content.js';
-import { panCamera, setCameraFocus, setCameraZoom } from './camera.js';
+import { COS_TILT, panCamera, setCameraFocus, setCameraZoom } from './camera.js';
+import { boardFloat, componentFloat } from './float.js';
 
 /**
  * Pointer / touch / keyboard state machine for the board.
@@ -44,6 +45,33 @@ function omegaFor(seconds) {
 const OMEGA_EXPLODE_IN = omegaFor(0.45);
 const OMEGA_EXPLODE_OUT = omegaFor(0.38);
 const OMEGA_CONVERGE = omegaFor(0.26);
+const ACTIVATION_ATTACK = 0.08;
+const ACTIVATION_DECAY = 0.6;
+const MCU_BREATH_PERIOD = 1.2;
+const TAU = Math.PI * 2;
+
+/** Same seed/speed/phase derivation as the trace belt in points.frag.glsl. */
+function traceTiming(trace, index) {
+  let length = 0;
+  for (let i = 0; i < trace.points.length - 1; i += 1) {
+    length += Math.hypot(
+      trace.points[i + 1][0] - trace.points[i][0],
+      trace.points[i + 1][1] - trace.points[i][1],
+    );
+  }
+  const seed = (index * 0.61803398875 + 0.11) % 1;
+  return {
+    length,
+    speed: 0.55 + ((seed * 5.31) % 1) * 0.35,
+    phase: (seed * 3.17 + 0.15) % 1,
+    target: componentIndex[trace.to],
+    previous: 0,
+  };
+}
+
+function fract(value) {
+  return value - Math.floor(value);
+}
 
 /** One analytic critically damped spring step: no overshoot, no velocity jump. */
 function springStep(state, target, omega, dt) {
@@ -89,6 +117,16 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
     },
   ];
   const mouseStrength = { value: 0, velocity: 0, target: 0 };
+
+  // Trace-light arrival pulses. One level per component; the pulse attacks in
+  // 80 ms and decays over 600 ms, and a new arrival restarts the attack without
+  // summing, so two traces feeding one part still cap at 1.
+  const ACTIVATION_COUNT = board.components.length;
+  const traceTimings = board.traces.map((trace, index) => traceTiming(trace, index));
+  const activationLevels = new Float32Array(ACTIVATION_COUNT);
+  const activationAttack = new Float32Array(ACTIVATION_COUNT);
+  let activationPhaseReady = false;
+  let activationOverride = false;
 
   let activeIndex = -1;
   let activeSlot = 0;
@@ -417,7 +455,8 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
         const dx = event.clientX - drag.lastX;
         const dy = event.clientY - drag.lastY;
         const worldPerPixel = cameraState.visibleWidth / Math.max(320, window.innerWidth);
-        panCamera(cameraState, -dx * worldPerPixel, dy * worldPerPixel);
+        // A vertical drag covers more board-space y at the tilted view.
+        panCamera(cameraState, -dx * worldPerPixel, (dy * worldPerPixel) / COS_TILT);
         cancelClose();
       }
       drag.lastX = event.clientX;
@@ -544,6 +583,60 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
     }
   }
 
+  function updateActivation(dt, time, reduced) {
+    const output = uniforms.uActivation.value;
+    if (reduced) {
+      for (let i = 0; i < ACTIVATION_COUNT; i += 1) {
+        activationLevels[i] = 0;
+        activationAttack[i] = 0;
+        output[i] = 0;
+      }
+      return;
+    }
+    if (activationOverride) return;
+
+    if (!activationPhaseReady) {
+      for (let t = 0; t < traceTimings.length; t += 1) {
+        const timing = traceTimings[t];
+        timing.previous = fract(
+          timing.length * 0.045 - time * timing.speed + timing.phase + 0.5,
+        );
+      }
+      activationPhaseReady = true;
+    } else {
+      for (let t = 0; t < traceTimings.length; t += 1) {
+        const timing = traceTimings[t];
+        const phase = fract(
+          timing.length * 0.045 - time * timing.speed + timing.phase + 0.5,
+        );
+        // The belt phase decreases; a crest at phase 0 is reached when the
+        // value wraps from ~0 back up to ~1.
+        if (phase > timing.previous + 0.5 && timing.target >= 0) {
+          activationAttack[timing.target] = ACTIVATION_ATTACK;
+        }
+        timing.previous = phase;
+      }
+    }
+
+    const attackBlend = 1 - Math.exp(-dt / ACTIVATION_ATTACK);
+    const decay = Math.exp(-dt / ACTIVATION_DECAY);
+    for (let i = 0; i < ACTIVATION_COUNT; i += 1) {
+      if (activationAttack[i] > 0) {
+        activationAttack[i] = Math.max(0, activationAttack[i] - dt);
+        activationLevels[i] += (1 - activationLevels[i]) * attackBlend;
+      } else {
+        activationLevels[i] *= decay;
+        if (activationLevels[i] < 0.002) activationLevels[i] = 0;
+      }
+    }
+
+    // The MCU is the source, not a destination: a subtler steady breath at a
+    // slow 1.2 s period instead of discrete arrival pulses.
+    activationLevels[0] = 0.18 * (0.5 + 0.5 * Math.sin((time * TAU) / MCU_BREATH_PERIOD));
+
+    for (let i = 0; i < ACTIVATION_COUNT; i += 1) output[i] = activationLevels[i];
+  }
+
   function update(dt) {
     refreshMouseHover();
     updateSlots(dt);
@@ -599,6 +692,7 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
     }
     uniforms.uMouse.value.set(smoothMouseX, smoothMouseY, 0);
 
+    updateActivation(dt, uniforms.uTime.value, reducedMotion());
     updateEdgePan(dt);
   }
 
@@ -628,6 +722,9 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
     debugLeave() {
       deactivate();
     },
+    debugFocus(x, y, zoom) {
+      setCameraFocus(cameraState, x, y, zoom);
+    },
     debugScreenOf(index) {
       const component = board.components[index];
       return this.debugScreenAt(
@@ -643,6 +740,32 @@ export function createInteraction({ renderer, camera, cameraState, uniforms, ove
         (_debugPoint.x * 0.5 + 0.5) * window.innerWidth,
         (-_debugPoint.y * 0.5 + 0.5) * window.innerHeight,
       ];
+    },
+    debugSetActivation(values) {
+      activationOverride = true;
+      const output = uniforms.uActivation.value;
+      for (let i = 0; i < ACTIVATION_COUNT; i += 1) {
+        const value = values[i] || 0;
+        activationLevels[i] = value;
+        activationAttack[i] = 0;
+        output[i] = value;
+      }
+    },
+    debugReleaseActivation() {
+      activationOverride = false;
+    },
+    debugFloatAt(x, y) {
+      return boardFloat(x, y, uniforms.uTime.value, uniforms.uMotion.value);
+    },
+    debugComponentFloat(index) {
+      const component = board.components[index];
+      return componentFloat(
+        component.position[0],
+        component.position[1],
+        index,
+        uniforms.uTime.value,
+        uniforms.uMotion.value,
+      );
     },
     debugSetProgress(slotIndex, value) {
       const slot = slots[slotIndex];

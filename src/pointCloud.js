@@ -34,6 +34,7 @@ const PITCH = {
   // Component faces.
   box: 0.78,
   boxEdge: 0.62,
+  boxSide: 0.82,
   cylinderHeight: 0.58,
   cylinderAngle: 0.55,
   pinLength: 0.4,
@@ -62,6 +63,8 @@ function makeBuffers() {
     randoms: [],
     hoverDelays: [],
     lifts: [],
+    rigidX: [],
+    rigidY: [],
     counts: { board: 0, trace: 0, component: 0, pin: 0, via: 0 },
   };
 }
@@ -75,6 +78,8 @@ function addPoint(out, rng, x, y, z, component, pointKind, traceDist = 0, traceS
   out.randoms.push(rng());
   out.hoverDelays.push(0);
   out.lifts.push(0);
+  out.rigidX.push(0);
+  out.rigidY.push(0);
   out.counts[KIND_NAMES[pointKind]] += 1;
 }
 
@@ -324,6 +329,26 @@ function addBoxSurface(out, rng, center, size, zBase, height, component, pitch =
         addPoint(out, rng, x, y, zBase + (height * k) / steps, component, kind.component);
       }
     }
+
+    // Vertical faces: a grid of points on all four walls so the boxes read as
+    // solid volumes at the stronger camera tilt instead of flat bright tops.
+    const zSteps = Math.max(1, Math.round(height / PITCH.boxEdge));
+    if (zSteps > 1) {
+      for (let side = 0; side < 4; side += 1) {
+        const runLength = side % 2 === 0 ? sx : sy;
+        const runSteps = Math.max(1, Math.round(runLength / PITCH.boxSide));
+        for (let i = 0; i < runSteps; i += 1) {
+          const t = (i + 0.5) / runSteps - 0.5;
+          for (let k = 1; k < zSteps; k += 1) {
+            const z = zBase + (height * k) / zSteps;
+            if (side === 0) addPoint(out, rng, cx + t * sx, cy - sy / 2, z, component, kind.component);
+            else if (side === 1) addPoint(out, rng, cx + t * sx, cy + sy / 2, z, component, kind.component);
+            else if (side === 2) addPoint(out, rng, cx - sx / 2, cy + t * sy, z, component, kind.component);
+            else addPoint(out, rng, cx + sx / 2, cy + t * sy, z, component, kind.component);
+          }
+        }
+      }
+    }
   }
 }
 
@@ -409,7 +434,7 @@ function addPost(out, rng, x, y, zBase, height, component) {
     addPoint(out, rng, x + Math.cos(angle) * 1.05, y + Math.sin(angle) * 1.05, zBase + 0.12, component, kind.pin);
   }
 
-  const wallRings = 3;
+  const wallRings = Math.max(3, Math.round(height / 0.7));
   for (let ring = 0; ring <= wallRings; ring += 1) {
     const z = zBase + (height * ring) / wallRings;
     for (let i = 0; i < 10; i += 1) {
@@ -469,6 +494,8 @@ function finalizeComponent(out, component, startIndex) {
     out.hoverDelays[i] = 0.45 * Math.min(1, Math.hypot(dx, dy) / maxRadius);
     const lift = (out.positions[i * 3 + 2] - board.surface) / maxZ;
     out.lifts[i] = lift < 0 ? 0 : lift > 1 ? 1 : lift;
+    out.rigidX[i] = cx;
+    out.rigidY[i] = cy;
   }
 }
 
@@ -577,6 +604,8 @@ export function generatePointCloud() {
     randoms: new Float32Array(out.randoms),
     hoverDelays: new Float32Array(out.hoverDelays),
     lifts: new Float32Array(out.lifts),
+    rigidX: new Float32Array(out.rigidX),
+    rigidY: new Float32Array(out.rigidY),
     componentCount: board.components.length,
   };
 }
@@ -591,6 +620,8 @@ export function createPointGeometry(data) {
   geometry.setAttribute('aRand', new THREE.BufferAttribute(data.randoms, 1));
   geometry.setAttribute('aHoverDelay', new THREE.BufferAttribute(data.hoverDelays, 1));
   geometry.setAttribute('aLift', new THREE.BufferAttribute(data.lifts, 1));
+  geometry.setAttribute('aRigidX', new THREE.BufferAttribute(data.rigidX, 1));
+  geometry.setAttribute('aRigidY', new THREE.BufferAttribute(data.rigidY, 1));
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 120);
   return geometry;
 }

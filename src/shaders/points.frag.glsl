@@ -24,6 +24,7 @@ varying float vDepth;
 varying float vConverge;
 varying float vFade;
 varying float vHover;
+varying float vActivation;
 
 const float TAU = 6.28318530718;
 
@@ -46,8 +47,11 @@ void main() {
     // fract(distance * k - time * speed) marches outward from the MCU end.
     float speed = 0.55 + fract(vTraceSeed * 5.31) * 0.35;
     float phase = fract(vTraceSeed * 3.17 + 0.15);
-    float wave = fract(vTraceDist * 0.045 - uTime * speed + phase);
-    float band = exp(-pow((wave - 0.5) * 6.0, 2.0));
+    // Crest at wave = 0. min(wave, 1-wave) keeps the profile continuous across
+    // the wrap, so the CPU can detect an arrival as the phase wrapping to 0.
+    float wave = fract(vTraceDist * 0.045 - uTime * speed + phase + 0.5);
+    float crestDistance = min(wave, 1.0 - wave);
+    float band = exp(-pow(crestDistance * 6.0, 2.0));
     float breathing = 0.84 + 0.16 * sin(uTime * 0.78 + vTraceSeed * TAU);
     brightness = 0.74 + 0.52 * breathing + band * 2.45 * uMotion;
     color = mix(uTraceColor, uTraceHotColor, band * 0.72);
@@ -73,6 +77,14 @@ void main() {
   if (vHover > 0.001) {
     color = mix(color, uTraceHotColor, vHover * 0.24);
     brightness += vHover * 0.5;
+  }
+
+  // --- Trace-light activation -------------------------------------------------
+  // A belt crest reaching a component warms it briefly: additive brightness,
+  // a copper-orange lean and an 8% point-size pulse in the vertex stage.
+  if (vActivation > 0.001) {
+    color = mix(color, uTraceHotColor, vActivation * 0.75);
+    brightness += vActivation * 0.6;
   }
 
   // --- Converge glow ---------------------------------------------------------

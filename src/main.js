@@ -66,6 +66,7 @@ const uniforms = {
   uExplodeB: { value: 0 },
   uHoverCentroidA: { value: new THREE.Vector2() },
   uHoverCentroidB: { value: new THREE.Vector2() },
+  uActivation: { value: new Float32Array(board.components.length) },
   uBoardColor: { value: new THREE.Color(palette.board) },
   uBoardAltColor: { value: new THREE.Color(palette.boardAlt) },
   uTraceColor: { value: new THREE.Color(palette.trace) },
@@ -257,6 +258,7 @@ function render(now) {
   camera.updateMatrixWorld();
 
   interaction.update(delta);
+  titleLayer.setTime(uniforms.uTime.value, uniforms.uMotion.value);
   overlay.updatePanel(camera, window.innerWidth, window.innerHeight);
   overlay.updateGuides(
     camera,
