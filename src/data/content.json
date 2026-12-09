@@ -1,0 +1,198 @@
+{
+  "mcu": {
+    "title": "关于我",
+    "subtitle": "嵌入式全栈：电控 / 电源 / PCB / 控制固件",
+    "bullets": [
+      "2027 届 · 豫章师范学院 · 人工智能（具身智能硬件方向）",
+      "STM32F1/F3/F4 + HAL：PWM、ADC+DMA、UART、I²C、SPI、CAN",
+      "手写 RTOS 调度器：PendSV 上下文切换 + CLZ 的 O(1) 调度",
+      "独立走完原理图 → 四层 PCB → 打样 → 上电验证",
+      "定位靠示波器、遥测与黑匣子记录，不靠反复试参数"
+    ],
+    "tags": [
+      "STM32",
+      "HAL",
+      "RTOS",
+      "C",
+      "四层板"
+    ],
+    "links": []
+  },
+  "power": {
+    "title": "超级电容",
+    "subtitle": "RM2024 底盘缓冲能量模块 · 独立开发双向 Buck-Boost",
+    "bullets": [
+      "24 V 输入（18–29.4 V）/ 0–24 V 电容侧，最大功率 ≈300 W",
+      "开关频率 200 kHz，HRTIM 双半桥互补 PWM，死区 200 ns 防直通",
+      "22 µH / Isat 30 A 电感，纹波取 30%，饱和裕量 1.5 倍",
+      "Type II 电压环穿越 20 kHz，相位裕度 ≈50°、增益裕度 ≈10 dB",
+      "效率 94.2% / 92.8%，满载纹波 <48 mV，电流误差 <±0.8%，40 A/30 min 壳温升 <32 ℃"
+    ],
+    "tags": [
+      "Buck-Boost",
+      "STM32F334",
+      "HRTIM",
+      "KiCad",
+      "四层板"
+    ],
+    "links": []
+  },
+  "capbank": {
+    "title": "缓启动功率计",
+    "subtitle": "24 V 大电流通路 · 热插拔 + 预充 + 板载计量",
+    "bullets": [
+      "LM3409HV 峰值电流预充（R9 = 40 mΩ → Ipk ≈6.15 A）+ TPS2491 热插拔",
+      "限流 45–55 A、限功率 ≈253 W、故障定时 1.6 ms",
+      "1 mΩ 四端分流 + INA238（±163.84 mV 档，I²C 0x40）做零点 / 增益 / 反向电流校准",
+      "SMCJ33A 吸收插拔尖峰（33 V / 53.3 V 钳位），RC 抑制开关振铃",
+      "嘉立创 EDA 四层板 70 × 50 mm：DRC 0 项实质错误，86 器件逐脚核对"
+    ],
+    "tags": [
+      "TPS2491",
+      "LM3409HV",
+      "INA238",
+      "嘉立创EDA",
+      "四层板"
+    ],
+    "links": []
+  },
+  "jetson": {
+    "title": "轮式倒立摆",
+    "subtitle": "具身智能移动机器人 · LQR + 手写 RTOS + 自研端侧 VLA",
+    "bullets": [
+      "8 维 LQR 状态反馈，实机站立 30 s、倾角 ±4°",
+      "手写调度器跑在 STM32F407：PendSV 切换 + 优先级位图",
+      "Linux cdev 驱动 + Qt 上位机：200 Hz 采集 / 30 Hz 重绘",
+      "自研小型 VLA（SmolVLM-256M + LoRA + 动作头），推理 p50 11.3 ms / p95 12.4 ms",
+      "VLA 仿真闭环：73.7%（12 指令）/ 90.0%（8 指令）"
+    ],
+    "tags": [
+      "LQR",
+      "MuJoCo",
+      "PPO",
+      "VLA",
+      "Jetson",
+      "RTOS"
+    ],
+    "links": [
+      "https://github.com/0319czy/wheeltec-dp2-rl"
+    ]
+  },
+  "can": {
+    "title": "哨兵机器人",
+    "subtitle": "RoboMaster 3V3 · 全向轮底盘电控与自主决策",
+    "bullets": [
+      "无操作手状态机：巡逻 / 索敌开火 / 回血补给 / 退避，逐状态超时兜底",
+      "云台 1 kHz 角度环套角速度环，行进间滞后 38 → 9 ms、角误差 11° → 3°",
+      "全向轮解算 + 轮速环套电流环，航向偏差 15° → 4°",
+      "STM32F407IGH6 + 4 × M3508/C620，CAN1 1 Mbps，板载 BMI088",
+      "100 Hz 同步记录（1000 帧 / 9.99 s）+ 30 ms 平移预测补偿"
+    ],
+    "tags": [
+      "STM32F407",
+      "CAN",
+      "M3508",
+      "SBUS",
+      "BMI088"
+    ],
+    "links": [
+      "https://github.com/0319czy/robomaster-cboard-omni"
+    ]
+  },
+  "usb": {
+    "title": "联系方式",
+    "subtitle": "邮箱 / GitHub / 在线站点",
+    "bullets": [
+      "邮箱：2153420184@qq.com",
+      "GitHub：github.com/0319czy",
+      "学习实验室：1kni4r.top（6 个中文交互式教学站）",
+      "2027 届本科 · 城市不限"
+    ],
+    "tags": [
+      "Email",
+      "GitHub",
+      "Pages"
+    ],
+    "links": [
+      "https://github.com/0319czy",
+      "https://1kni4r.top/"
+    ]
+  },
+  "swd": {
+    "title": "调试与工具",
+    "subtitle": "从原理图到实机验证的工具链",
+    "bullets": [
+      "KiCad / 嘉立创 EDA 四层板布线，Altium 原理图与 PCB 基本流程",
+      "PlatformIO + STM32CubeMX + HAL，.ioc 管理时钟与外设",
+      "J-Link / DAP-Link / OpenOCD 烧录与 SWD 调试",
+      "示波器差分探头、逻辑分析仪、电流探头、电子负载、热成像",
+      "Git + Python 脚本做数据解码、回放与批量校验"
+    ],
+    "tags": [
+      "KiCad",
+      "PlatformIO",
+      "OpenOCD",
+      "Git",
+      "示波器"
+    ],
+    "links": []
+  },
+  "imu": {
+    "title": "四旋翼飞控",
+    "subtitle": "铭想芯创实习 · 飞控联调 + 比赛悬停工程",
+    "bullets": [
+      "ToF / 光流 / 接收机接口时序验证，定位 I²C 时钟拉伸导致的偶发超时",
+      "姿态 500 Hz / 高度 100 Hz / 位置 20 Hz 三层串级，外环带宽限在内环 1/8",
+      "10 Hz 机载记录：双 4 KB 交替 + CRC32，掉电不丢上一区",
+      "长时间悬停 60 s 内水平位移 ≤10 cm",
+      "公开比赛工程：40–80 cm 悬停 ≥5 s，控制 160 Hz，黑匣子 10 Hz"
+    ],
+    "tags": [
+      "STM32F103",
+      "MPU6050",
+      "VL53L1X",
+      "PID",
+      "黑匣子"
+    ],
+    "links": [
+      "https://github.com/0319czy/f22_hal_demos1"
+    ]
+  },
+  "xtal": {
+    "title": "学习路径",
+    "subtitle": "电路 → 控制 → 固件 → 部署，一条线走下来",
+    "bullets": [
+      "2023.09–2027.06 豫章师范学院 · 人工智能（具身智能硬件方向）",
+      "课程：电力电子 / 模电 / 数电 / 信号与系统 / 现代控制论 / PCB 设计",
+      "2026.05–2026.09 铭想芯创 · 嵌入式开发实习",
+      "自建 1kni4r.top：Linux / MCU / 模电 / ML / ROS / RTOS 六个教学站",
+      "从裸机前后台写到自研 RTOS，再补 Linux 字符设备驱动"
+    ],
+    "tags": [
+      "电力电子",
+      "控制理论",
+      "Linux",
+      "ROS",
+      "GitHub Pages"
+    ],
+    "links": [
+      "https://github.com/0319czy/study",
+      "https://1kni4r.top/"
+    ]
+  },
+  "leds": {
+    "title": "荣誉奖项",
+    "subtitle": "竞赛与证书",
+    "bullets": [
+      "蓝桥杯 · 嵌入式设计与开发：省一等奖、国二等奖（2026）",
+      "RoboMaster 3V3 区域赛：二等奖，任队长（2026）",
+      "CET-4 / CET-6"
+    ],
+    "tags": [
+      "蓝桥杯",
+      "RoboMaster",
+      "CET"
+    ],
+    "links": []
+  }
+}

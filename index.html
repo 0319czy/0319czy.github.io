@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0806" />
+    <meta name="description" content="陈子煜 — 嵌入式硬件 / 电源 / PCB / 控制固件作品集，以 PCB 点云呈现。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0806'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d4621a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23ffb066'/%3E%3C/svg%3E" />
+    <title>陈子煜 · Embedded</title>
+    <style>
+      :root { color-scheme: dark; background: #0a0806; }
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0a0806; }
+      body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      #app { position: fixed; inset: 0; }
+      canvas { display: block; width: 100%; height: 100%; }
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #c78455; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-label="PCB point cloud visualization"></main>
+    <div id="loading">initializing board cloud</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
